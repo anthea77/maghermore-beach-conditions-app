@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#0d4f5c"><meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap');
-:root{color-scheme:light dark;--bg:light-dark(#f3dfb8,#0a2a33);--ink:light-dark(#12323a,#f6ead0);--line:light-dark(#d3b987,#24505b);--sky:light-dark(#bfe3e0,#12404b);--sea:#0d5f6e;--hot:light-dark(#b8341a,#ff9478)}
+:root{color-scheme:light dark;--bg:light-dark(#f3dfb8,#0a2a33);--ink:light-dark(#12323a,#f6ead0);--line:light-dark(#d3b987,#24505b);--sky:light-dark(#bfe3e0,#12404b);--sea:#0d5f6e;--sand:light-dark(#e3bd78,#8f7547);--hot:light-dark(#b8341a,#ff9478)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip}
 header,main,footer{padding:20px max(5vw,16px)}
@@ -14,15 +14,16 @@ header>*,main>*,footer>*{max-width:1100px;margin-inline:auto}
 h1{font-size:clamp(32px,6vw,50px);line-height:1.05;margin-block:4px 8px}h2{font-size:24px;margin-block:28px 10px}
 p{margin-block:0 8px}#tide{font-size:20px}#tide b{color:var(--hot)}
 #pic{display:block;height:300px;margin-inline:calc(-1*max(5vw,16px));width:100vw;max-width:none}
-#pic text{font:600 14px Outfit,system-ui,sans-serif;fill:var(--ink)}#pic .w{fill:#fff}
+#pic text{font:600 14px Outfit,system-ui,sans-serif;fill:var(--ink)}#pic .w{fill:#fff;stroke:#0d4f5c;stroke-width:4px;stroke-linejoin:round;paint-order:stroke}
 #now{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px 28px;margin-block:0}
 #now div{border-top:3px solid var(--sea);padding-top:8px}
 #now dt{font-size:15px}#now dd{margin:0;font-size:15px}#now dd b{display:block;font-size:34px;line-height:1.15}
 nav{display:flex;gap:8px;overflow-x:auto;padding:4px}
 button{font:600 16px Outfit,system-ui,sans-serif;min-height:44px;padding:0 16px;border:2px solid var(--line);border-radius:22px;background:none;color:inherit;cursor:pointer;flex:none}
 button[aria-pressed=true]{background:var(--sea);border-color:var(--sea);color:#fff}button:focus-visible{outline:3px solid var(--hot);outline-offset:1px}
-.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:9px 14px 9px 0;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:14px}
+th:first-child,td:first-child{position:sticky;left:0;z-index:1;background:var(--bg);border-right:1px solid var(--line)}th:nth-child(2),td:nth-child(2){padding-left:14px}
 tr.cur td{font-weight:700;color:var(--hot)}footer{font-size:14px}a{color:inherit}#msg:not(:empty){color:var(--hot);font-weight:600}
 </style></head><body>
 <header><h1>Maghermore beach</h1><p id="tide" aria-live="polite">Checking the sea…</p><p id="msg" role="status"></p>
@@ -107,13 +108,13 @@ const render=()=>{if(!D)return;const {W,M,E}=D,now=Date.now()/1000,L=level(E,now
   draw(day)};
 
 const draw=day=>{const s=$('pic'),w=s.clientWidth,h=300,{E}=D,now=Date.now()/1000;if(!day.length||!E.length||!w){s.innerHTML='';return}
-  const a=day[0],b=a+day.length*H,hs=E.map(e=>e.h),lo=Math.min(...hs),hi=Math.max(...hs),x=t=>(t-a)/(b-a)*w,y=v=>220-(v-lo)/(hi-lo||1)*140;
+  const a=day[0],b=a+day.length*H,hs=E.filter(e=>e.t>=a-7*H&&e.t<b+7*H).map(e=>e.h),top=E.filter(e=>e.hi&&e.t>=a&&e.t<b).map(e=>e.h),lo=Math.min(...hs),hi=Math.max(...top.length?top:hs),x=t=>(t-a)/(b-a)*w,y=v=>Math.max(74,220-(v-lo)/(hi-lo||1)*143);
   const pt=[];for(let t=a;t<=b;t+=600){const v=level(E,t);if(v!=null)pt.push(`${x(t).toFixed(1)},${y(v).toFixed(1)}`)}
   if(!pt.length){s.innerHTML='';return}
   const x0=pt[0].split(',')[0],x1=pt.at(-1).split(',')[0],clamp=v=>Math.max(38,Math.min(w-38,v)),L=level(E,now),inDay=now>=a&&now<b&&L!=null;
   s.innerHTML=`<defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#23889a"/><stop offset="1" stop-color="#0a4350"/></linearGradient></defs>
-  <path d="M${w} 300V52Q${w*.93} 40 ${w*.86} 66Q${w*.8} 84 ${w*.76} 130Q${w*.72} 180 ${w*.62} 300Z" fill="light-dark(#8fb58d,#1d5550)"/>
-  <path d="M${w*.86} 66Q${w*.8} 84 ${w*.76} 130Q${w*.72} 180 ${w*.62} 300H${w*.8}Q${w*.79} 160 ${w*.86} 66Z" fill="light-dark(#a88a5c,#3b5350)"/>
+  <rect y="70" width="${w}" height="230" fill="var(--sand)"/><line x2="${w}" y1="70" y2="70" stroke="light-dark(#a8752c,#e8cf9a)" stroke-width="4"/>
+  <text x="${inDay&&x(now)<w/2?w-16:16}" y="60" text-anchor="${inDay&&x(now)<w/2?'end':'start'}">Beach</text>
   <polygon points="${x0},300 ${pt.join(' ')} ${x1},300" fill="url(#g)"/><polyline points="${pt.join(' ')}" fill="none" stroke="#fff" stroke-width="3"/>`
   +E.filter(e=>e.t>=a&&e.t<b).map(e=>`<circle cx="${x(e.t)}" cy="${y(e.h)}" r="4" fill="#fff"/><text class="w" text-anchor="middle" x="${clamp(x(e.t))}" y="${y(e.h)+26}">${e.hi?'High':'Low'}</text><text class="w" text-anchor="middle" x="${clamp(x(e.t))}" y="${y(e.h)+44}">${hm(e.t)}</text>`).join('')
   +(inDay?`<line x1="${x(now)}" x2="${x(now)}" y1="34" y2="${y(L)}" stroke="var(--hot)" stroke-width="2"/><circle cx="${x(now)}" cy="${y(L)}" r="8" fill="var(--hot)" stroke="#fff" stroke-width="3"/><text text-anchor="middle" x="${clamp(x(now))}" y="26">Now</text>`:'')};
