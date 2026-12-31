@@ -28,13 +28,14 @@ button[aria-pressed=true]{background:var(--sea);border-color:var(--sea);color:#f
 .scroll{overflow-x:auto}table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:9px 14px 9px 0;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:14px}
 th:first-child,td:first-child{position:sticky;left:0;z-index:1;background:var(--bg);border-right:1px solid var(--line)}th:nth-child(2),td:nth-child(2){padding-left:14px}
+@media(max-width:600px){th,td{padding-right:8px}th:nth-child(2),td:nth-child(2){padding-left:8px}}
 tr.cur td{font-weight:700;color:var(--hot)}footer{font-size:14px}a{color:inherit}#msg:not(:empty){color:var(--hot);font-weight:600}
 </style></head><body>
 <header><nav id="beaches" aria-label="Beach"></nav><h1 id="name">Maghermore beach</h1><p id="tide" aria-live="polite">Checking the sea…</p><p id="msg" role="status"></p>
 <svg id="pic" role="img" aria-label="Tide curve for the chosen day"></svg></header>
 <main><dl id="now"></dl>
 <h2>Hour by hour</h2><nav id="days" aria-label="Day"></nav><p id="tt" style="margin-top:12px"></p><p id="sm"></p>
-<div class="scroll"><table><thead><tr><th>Time<th>Weather<th>Air<th>Waves<th>Wind<th>Sea<th>Sun<th>Moon</thead><tbody id="hrs"></tbody></table></div></main>
+<div class="scroll"><table><thead><tr><th>Time<th>Sky<th>Air<th>Waves<th>Wind km/h<th>Sea</thead><tbody id="hrs"></tbody></table></div></main>
 <footer><p><button id="re">Refresh</button> <span id="upd"></span></p>
 <p>Forecasts, not measurements at the beach. Tide times can be out by several minutes, and waves are for open water a few km out, often bigger than at the sand when the wind is offshore. Don't rely on this for safety. <span id="src"></span></p></footer>
 <script>
@@ -54,6 +55,9 @@ const card=d=>d==null?'':['N','NE','E','SE','S','SW','W','NW'][Math.round(d/45)%
 // The beaches face roughly east, so westerly wind blows out to sea.
 const shore=d=>d==null?'':d>=225&&d<=315?'offshore':d>=45&&d<=135?'onshore':'cross-shore';
 const sky=c=>({0:'Clear',1:'Mostly clear',2:'Part cloudy',3:'Overcast',45:'Fog',48:'Freezing fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Icy drizzle',57:'Icy drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Icy rain',67:'Icy rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Light showers',81:'Showers',82:'Heavy showers',85:'Snow showers',86:'Snow showers',95:'Thunder',96:'Thunder, hail',99:'Thunder, hail'})[c]||'–';
+const icon=(c,t)=>{if(c==null)return '–';const up=sun(t).alt>-.833;
+  const e=c<=1?(up?'☀️':'🌙'):c===2?(up?'⛅':'☁️'):c===3?'☁️':c<=48?'🌫️':c>=95?'⛈️':c>=71&&c<=77||c===85||c===86?'🌨️':up&&(c===80||c===81||c===51)?'🌦️':'🌧️';
+  return `<span role="img" aria-label="${sky(c)}" title="${sky(c)}" style="font-size:22px;line-height:1">${e}</span>`};
 let D=null, pick=0, B=BEACHES[0], run=0;
 
 const get=async u=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
@@ -93,7 +97,7 @@ const load=async()=>{const me=++run;$('re').disabled=true;$('msg').textContent='
   render()};
 
 const near=(d,k,t)=>{if(!d)return null;const T=d.hourly.time,i=Math.round((t-T[0])/H);return d.hourly[k]?.[i]??null};
-const wind=(s,g,d)=>s==null?'–':`${n(s)}${g==null?'':'–'+n(g)} km/h ${card(d)}`;
+const wind=(s,g,d)=>s==null?'–':`${n(s)}${g==null?'':'–'+n(g)} ${card(d)}`;
 
 // Sun and moon, low-precision formulas good to a few minutes. az is from south, west positive.
 const R=Math.PI/180, {sin,cos,atan2,asin,PI}=Math;
@@ -125,11 +129,10 @@ const render=()=>{if(!D)return;const {W,M,E}=D,now=Date.now()/1000,L=level(E,now
   $('days').innerHTML=days.map((d,i)=>`<button id="d${i}" data-i="${i}" aria-pressed="${i===pick}">${i?wd(d[0]):'Today'}</button>`).join('');
   const day=days[pick]||[];
   $('tt').textContent=day.length?E.filter(e=>dayKey(e.t)===dayKey(day[0])).map(e=>`${e.hi?'High':'Low'} ${hm(e.t)}`).join(' · '):'';
-  const a0=day[0],b0=a0+day.length*H,SE=day.length?suns(a0,b0):[],ME=day.length?moons(a0,b0):[],
-    ev=(E,f,h0,t)=>{const e=E.find(e=>e.t>=t&&e.t<t+H);return e?`<b>${e.up?'Rises':'Sets'} ${hm(e.t)}</b>`:f(t).alt>h0?'Up':'–'};
+  const a0=day[0],b0=a0+day.length*H,SE=day.length?suns(a0,b0):[],ME=day.length?moons(a0,b0):[];
   $('sm').textContent=[...SE.map(e=>[e.t,(e.up?'Sunrise ':'Sunset ')+hm(e.t)]),...ME.map(e=>[e.t,(e.up?'Moonrise ':'Moonset ')+hm(e.t)])].sort((a,b)=>a[0]-b[0]).map(e=>e[1]).join(' · ');
   $('hrs').innerHTML=day.filter(t=>pick||t>now-H).map(t=>{const w=k=>near(W,k,t),m=k=>near(M,k,t);
-    return `<tr${t<=now&&t>now-H?' class="cur"':''}><td>${hm(t)}<td>${sky(w('weather_code'))}<td>${n(w('temperature_2m'),0,'°')}<td>${n(m('wave_height'),1,' m')} / ${n(m('wave_period'))} s<td>${wind(w('wind_speed_10m'),w('wind_gusts_10m'),w('wind_direction_10m'))}<td>${n(m('sea_surface_temperature'),0,'°')}<td>${ev(SE,sun,-.833,t)}<td>${ev(ME,moon,.125,t)}</tr>`}).join('');
+    return `<tr${t<=now&&t>now-H?' class="cur"':''}><td>${hm(t)}<td>${icon(w('weather_code'),t)}<td>${n(w('temperature_2m'),0,'°')}<td>${n(m('wave_height'),1,' m')} / ${n(m('wave_period'))} s<td>${wind(w('wind_speed_10m'),w('wind_gusts_10m'),w('wind_direction_10m'))}<td>${n(m('sea_surface_temperature'),0,'°')}</tr>`}).join('');
   $('upd').textContent=`Updated ${wd(D.at)}, ${hm(D.at)}`;
   $('src').innerHTML=`Weather and sea: <a href="https://open-meteo.com/">Open-Meteo</a>. Tides: ${D.official?'<a href="https://www.marine.ie/">Marine Institute</a>, '+B.station.replace('_',' '):'Open-Meteo sea level model (Marine Institute unavailable)'}.`;
   draw(day)};
