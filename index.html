@@ -17,7 +17,7 @@ header{color:var(--ink)}header[data-sky]{color-scheme:light}header[data-sky=dusk
 .gust path{stroke-dasharray:60 160;animation:blow 2.6s linear infinite}.fall{animation:fall .9s linear infinite}.fall.snow{animation-duration:5s}
 @keyframes blow{from{stroke-dashoffset:220}to{stroke-dashoffset:0}}@keyframes fall{to{transform:translate(var(--dx),40px)}}
 @media(prefers-reduced-motion:reduce){.gust path,.fall{animation:none}.gust path{stroke-dasharray:none}}
-#pic{display:block;height:410px;margin-inline:calc(-1*max(5vw,16px));width:100vw;max-width:none}
+#pic{display:block;height:450px;margin-inline:calc(-1*max(5vw,16px));width:100vw;max-width:none}
 #pic text{font:600 14px Outfit,system-ui,sans-serif;fill:var(--ink);stroke:var(--sky);stroke-width:5px;stroke-linejoin:round;paint-order:stroke}#pic .w{fill:#fff;stroke:#0a3a70;stroke-width:4px;stroke-linejoin:round;paint-order:stroke}
 #now{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px 28px;margin-block:0}
 #now div{border-top:3px solid var(--sea);padding-top:8px}
@@ -143,14 +143,25 @@ const sunPic=(o,w)=>`<g transform="translate(${skyXY(o,w)})"><circle r="26" fill
 const moonPic=(o,w,t)=>{const f=((o.l-sun(t).l)%(2*PI)+2*PI)%(2*PI),r=15;
   return `<g transform="translate(${skyXY(o,w)})"><circle r="${r}" fill="light-dark(#8fa9b0,#2c4a5c)"/><path transform="scale(${f<PI?1:-1} 1)" d="M0 ${-r}A${r} ${r} 0 0 1 0 ${r}A${Math.abs(r*cos(f)).toFixed(2)} ${r} 0 0 ${cos(f)>0?0:1} 0 ${-r}Z" fill="light-dark(#fff,#f6ead0)"/></g>`};
 const cloud=(x,y,z,dark)=>`<path transform="translate(${x} ${y}) scale(${z})" d="M-34 12A13 13 0 0 1 -30 -13A19 19 0 0 1 5 -19A15 15 0 0 1 29 -9A11 11 0 0 1 34 12Z" fill="${dark?'light-dark(#8d9ba1,#3a505e)':'light-dark(#fff,#54697a)'}"/>`;
-const surfer=(x,y,z,flip)=>`<g transform="translate(${x} ${y}) scale(${flip?-z:z} ${z})"><path d="M-54 16C-34 14 -26 -30 8 -31C27 -31 36 -20 31 -11C22 -19 9 -12 14 2C18 12 36 15 54 16Z" fill="#2fc6cf"/><path d="M-40 6C-26 -14 -16 -30 8 -31C27 -31 36 -20 31 -11C22 -19 12 -14 13 -3" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
-  <g transform="translate(-12 4) rotate(-12)" fill="none" stroke="#04203f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M-19 1Q0 8 21 -3Q0 2 -19 1Z" stroke-width="1.5" fill="#04203f"/><path d="M-8 0L-7 -8L1 -11L8 -8L9 -1M1 -11L4 -21M-9 -18L4 -21L15 -16"/><circle cx="6" cy="-27" r="2.6" fill="#04203f"/></g></g>`;
+// A surfer trimming along the open face, just ahead of the breaking lip.
+const surfer=(x,y,z,flip)=>`<g transform="translate(${x} ${y}) scale(${flip?-z:z} ${z})">
+  <path d="M-86 36C-74 4 -62 -50 -12 -54C30 -56 62 -14 100 36Z" fill="#46d6da"/>
+  <path d="M-12 -54C30 -56 62 -14 100 36H40C44 0 20 -40 -12 -54Z" fill="#8ceae6"/>
+  <path d="M-52 36C-60 4 -48 -34 -16 -38C-34 -20 -28 14 4 36Z" fill="#0f7f9f"/>
+  <path d="M-86 36C-74 4 -62 -52 -12 -56C8 -57 20 -44 14 -29C10 -38 0 -41 -12 -39C-38 -34 -48 -4 -42 36Z" fill="#fff"/>
+  <path d="M-74 34C-66 8 -56 -30 -30 -42M-60 34C-56 10 -50 -18 -34 -32" fill="none" stroke="#9fe6ea" stroke-width="3" stroke-linecap="round"/>
+  <g fill="#fff"><circle cx="19" cy="-22" r="3"/><circle cx="12" cy="-17" r="2"/><circle cx="23" cy="-31" r="1.8"/><circle cx="-26" cy="-60" r="2.4"/><circle cx="-38" cy="-55" r="1.8"/><path d="M-86 36C-62 24 -30 30 -6 26C8 23 16 27 24 25C10 32 -2 36 100 36Z"/></g>
+  <g transform="translate(34 18) rotate(9)" fill="none" stroke="#062038" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-34 5C-18 10 18 8 37 -6C20 -2 -16 0 -34 5Z" fill="#fff" stroke-width="2"/>
+    <path d="M-15 1L-19 -10L-6 -17M15 0L14 -13L-4 -18" stroke-width="6.5"/><path d="M-17 1H-10M13 0H20" stroke-width="4.5"/>
+    <path d="M-5 -19L4 -33" stroke-width="10.5"/><path d="M5 -34L16 -31L27 -36M2 -34L-9 -38L-19 -32" stroke-width="4.4"/><path d="M6 -36L8 -40" stroke-width="5"/>
+    <circle cx="10" cy="-45" r="5.6" fill="#062038" stroke="none"/><path d="M8 -49Q0 -50 -5 -45Q1 -45 5 -42Z" fill="#062038" stroke="none"/></g></g>`;
 const bird=(x,y,z)=>`<path transform="translate(${x} ${y}) scale(${z})" d="M-14 -3Q-7 -10 0 0Q7 -10 14 -3Q7 -5 0 4Q-7 -5 -14 -3Z" fill="var(--ink)"/>`;
 const draw=day=>{const s=$('pic'),w=s.clientWidth,{E}=D,now=Date.now()/1000;if(!day.length||!E.length||!w){s.innerHTML='';return}
   const a=day[0],b=a+day.length*H,hs=E.filter(e=>e.t>=a-7*H&&e.t<b+7*H).map(e=>e.h),top=E.filter(e=>e.hi&&e.t>=a&&e.t<b).map(e=>e.h),lo=Math.min(...hs),hi=Math.max(...top.length?top:hs),x=t=>(t-a)/(b-a)*w,y=v=>Math.max(74,220-(v-lo)/(hi-lo||1)*143);
   const pt=[];for(let t=a;t<=b;t+=600){const v=level(E,t);if(v!=null)pt.push(`${x(t).toFixed(1)},${y(v).toFixed(1)}`)}
   if(!pt.length){s.innerHTML='';return}
-  s.setAttribute('viewBox',`0 -80 ${w} 410`);
+  s.setAttribute('viewBox',`0 -80 ${w} 450`);
   const x0=pt[0].split(',')[0],x1=pt.at(-1).split(',')[0],clamp=v=>Math.max(38,Math.min(w-38,v)),L=level(E,now),inDay=now>=a&&now<b&&L!=null;
   // Conditions pictured: now for today, midday for other days.
   const st=inDay?now:day[Math.min(12,day.length-1)],q=k=>inDay?cur(k,st):near(D.W,k,st),So=sun(st),Mo=moon(st),code=q('weather_code')??0,ws=Math.round(q('wind_speed_10m')??0),wdr=q('wind_direction_10m')??0,
@@ -165,17 +176,17 @@ const draw=day=>{const s=$('pic'),w=s.clientWidth,{E}=D,now=Date.now()/1000;if(!
   s.setAttribute('aria-label',`Tide curve. ${inDay?'Now':'Midday'}: ${sky(code)}${windy?', windy':''}${surf?', surf up':''}`);
   const trees=[[.1,12,1.25],[.2,-10,.95],[.38,14,1.1],[.55,-12,1],[.68,10,1.3],[.9,-14,1.15]].filter(([f])=>(!inDay||Math.abs(f*w-x(now))>48)&&(inDay&&x(now)<w/2?f*w<w-90:f*w>90));
   const foam=`-60,${pt[0].split(',')[1]} ${pt.join(' ')} ${w+60},${pt.at(-1).split(',')[1]}`;
-  s.innerHTML=`<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="74" y2="330"><stop stop-color="#3fe0d0"/><stop offset=".45" stop-color="#12b5c9"/><stop offset="1" stop-color="#0b3f86"/></linearGradient><clipPath id="c"><polygon points="${x0},330 ${pt.join(' ')} ${x1},330"/></clipPath></defs>
+  s.innerHTML=`<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="74" y2="370"><stop stop-color="#3fe0d0"/><stop offset=".45" stop-color="#12b5c9"/><stop offset="1" stop-color="#0b3f86"/></linearGradient><clipPath id="c"><polygon points="${x0},370 ${pt.join(' ')} ${x1},370"/></clipPath></defs>
   ${night&&!thick?Array.from({length:26},(_,i)=>`<circle cx="${(i*.381966%1)*w}" cy="${-74+(i*37%112)}" r="${i%3?1.1:1.8}" fill="#fff"/>`).join(''):''}
   <g opacity="${thick?.75:1}">${Mo.alt>.125?moonPic(Mo,w,st):''}${So.alt>-.833?sunPic(So,w):''}</g>${clouds}${code>=95?`<path d="M${w*.36} -34l-12 30h11l-8 28l24 -38h-12l9 -20z" fill="#ffc93c"/>`:''}
-  <rect y="70" width="${w}" height="260" fill="var(--sand)"/><line x2="${w}" y1="70" y2="70" stroke="light-dark(#a8752c,#e8cf9a)" stroke-width="4"/>
+  <rect y="70" width="${w}" height="300" fill="var(--sand)"/><line x2="${w}" y1="70" y2="70" stroke="light-dark(#a8752c,#e8cf9a)" stroke-width="4"/>
   <text x="${inDay&&x(now)<w/2?w-16:16}" y="60" text-anchor="${inDay&&x(now)<w/2?'end':'start'}">Beach</text>
   ${trees.map(([f,l,z])=>palm(f*w,l,z,bend)).join('')}
   ${gusts}${fall}${fog?[-50,-22,6,34].map((v,i)=>`<rect x="${i%2?-20:30}" y="${v}" width="${w}" height="13" rx="6" fill="light-dark(#fff,#7f949f)" opacity=".6"/>`).join(''):''}
   ${[[.3,-28,.9],[.36,-38,.6],[.8,-30,1],[.9,-14,.7],[.48,-34,.7]].filter(([f])=>trees.every(([g,l,z])=>Math.abs(f*w-g*w-l*z)>38*z+14)).map(([f,v,z])=>bird(f*w,v,z)).join('')}
-  <polygon points="${x0},330 ${pt.join(' ')} ${x1},330" fill="url(#g)"/><g clip-path="url(#c)" fill="none" stroke="#fff" stroke-opacity=".13">${[70,60,50,41,33,26,20,14,9].map(k=>`<polyline points="${foam}" stroke-width="${k}"/>`).join('')}</g><polyline points="${pt.join(' ')}" fill="none" stroke="#fff" stroke-width="3"/>`
+  <polygon points="${x0},370 ${pt.join(' ')} ${x1},370" fill="url(#g)"/><g clip-path="url(#c)" fill="none" stroke="#fff" stroke-opacity=".13">${[70,60,50,41,33,26,20,14,9].map(k=>`<polyline points="${foam}" stroke-width="${k}"/>`).join('')}</g><polyline points="${pt.join(' ')}" fill="none" stroke="#fff" stroke-width="3"/>`
   +E.filter(e=>e.t>=a&&e.t<b).map(e=>`<circle cx="${x(e.t)}" cy="${y(e.h)}" r="4" fill="#fff"/><text class="w" text-anchor="middle" x="${clamp(x(e.t))}" y="${y(e.h)+26}">${e.hi?'High':'Low'}</text><text class="w" text-anchor="middle" x="${clamp(x(e.t))}" y="${y(e.h)+44}">${hm(e.t)}</text>`).join('')
-  +(surf?[[.17,308,.8,0],[.52,312,.9,1],[.84,306,.75,0]].map(([f,v,z,k])=>surfer(f*w,v,z,k)).join(''):'')
+  +(surf?(w<600?[[.23,338,.92,0],[.75,336,.98,1]]:[[.14,338,.92,0],[.5,335,1,1],[.83,339,.88,0]]).map(([f,v,z,k])=>surfer(f*w,v,z,k)).join(''):'')
   +(windy&&gustTxt!=null?`<text x="${w/2}" y="-64" text-anchor="middle">Gusts ${n(gustTxt)} km/h</text>`:'')+(inDay?'':`<text x="16" y="-64">Midday</text>`)
   +(inDay?`<line x1="${x(now)}" x2="${x(now)}" y1="34" y2="${y(L)}" stroke="var(--hot)" stroke-width="2"/><circle cx="${x(now)}" cy="${y(L)}" r="8" fill="var(--hot)" stroke="#fff" stroke-width="3"/><text text-anchor="middle" x="${clamp(x(now))}" y="26">Now</text>`:'')};
 
