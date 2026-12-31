@@ -18,7 +18,7 @@ p{margin-block:0 8px}#tide{font-size:20px}#tide b{color:var(--hot)}
 #now{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px 28px;margin-block:0}
 #now div{border-top:3px solid var(--sea);padding-top:8px}
 #now dt{font-size:15px}#now dd{margin:0;font-size:15px}#now dd b{display:block;font-size:34px;line-height:1.15}
-nav{display:flex;gap:8px;overflow-x:auto;padding:4px}
+nav{display:flex;gap:8px;overflow-x:auto;padding:4px}#beaches{flex-wrap:wrap;margin-bottom:16px;padding-inline:0}#beaches button{border-color:var(--sea)}
 button{font:600 16px Outfit,system-ui,sans-serif;min-height:44px;padding:0 16px;border:2px solid var(--line);border-radius:22px;background:none;color:inherit;cursor:pointer;flex:none}
 button[aria-pressed=true]{background:var(--sea);border-color:var(--sea);color:#fff}button:focus-visible{outline:3px solid var(--hot);outline-offset:1px}
 .scroll{overflow-x:auto}table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums}
@@ -26,7 +26,7 @@ th,td{text-align:left;padding:9px 14px 9px 0;border-bottom:1px solid var(--line)
 th:first-child,td:first-child{position:sticky;left:0;z-index:1;background:var(--bg);border-right:1px solid var(--line)}th:nth-child(2),td:nth-child(2){padding-left:14px}
 tr.cur td{font-weight:700;color:var(--hot)}footer{font-size:14px}a{color:inherit}#msg:not(:empty){color:var(--hot);font-weight:600}
 </style></head><body>
-<header><h1>Maghermore beach</h1><p id="tide" aria-live="polite">Checking the sea…</p><p id="msg" role="status"></p>
+<header><nav id="beaches" aria-label="Beach"></nav><h1 id="name">Maghermore beach</h1><p id="tide" aria-live="polite">Checking the sea…</p><p id="msg" role="status"></p>
 <svg id="pic" role="img" aria-label="Tide curve for the chosen day"></svg></header>
 <main><dl id="now"></dl>
 <h2>Hour by hour</h2><nav id="days" aria-label="Day"></nav><p id="tt" style="margin-top:12px"></p>
@@ -35,16 +35,22 @@ tr.cur td{font-weight:700;color:var(--hot)}footer{font-size:14px}a{color:inherit
 <p>Forecasts, not measurements at the beach. Tide times can be out by several minutes, and waves are for open water a few km out, often bigger than at the sand when the wind is offshore. Don't rely on this for safety. <span id="src"></span></p></footer>
 <script>
 {
-const LAT=52.930, LON=-6.022, TZ='Europe/Dublin', H=3600, STATION='Wicklow';
+// Each beach uses its nearest Marine Institute tide station. All of them face roughly east.
+const BEACHES=[
+  {id:'maghermore',tab:'Maghermore',name:'Maghermore beach',lat:52.930,lon:-6.022,station:'Wicklow'},
+  {id:'silver-strand',tab:'Silver Strand',name:'Silver Strand',lat:52.954,lon:-6.008,station:'Wicklow'},
+  {id:'brittas-bay',tab:'Brittas Bay',name:'Brittas Bay',lat:52.880,lon:-6.055,station:'Arklow'},
+  {id:'greystones',tab:'Greystones',name:'Greystones beach',lat:53.138,lon:-6.057,station:'Bray_Harbour'}];
+const TZ='Europe/Dublin', H=3600;
 const $=i=>document.getElementById(i);
 const fmt=o=>{const f=new Intl.DateTimeFormat('en-IE',{timeZone:TZ,...o});return t=>f.format(t*1000)};
 const hm=fmt({hour:'2-digit',minute:'2-digit',hourCycle:'h23'}), dayKey=fmt({year:'numeric',month:'2-digit',day:'2-digit'}), wd=fmt({weekday:'short',day:'numeric'});
 const n=(v,d=0,u='')=>v==null||!isFinite(v)?'–':(Math.round(v*10**d)/10**d+0).toFixed(d)+u;
 const card=d=>d==null?'':['N','NE','E','SE','S','SW','W','NW'][Math.round(d/45)%8];
-// The beach faces roughly east, so westerly wind blows out to sea.
+// The beaches face roughly east, so westerly wind blows out to sea.
 const shore=d=>d==null?'':d>=225&&d<=315?'offshore':d>=45&&d<=135?'onshore':'cross-shore';
 const sky=c=>({0:'Clear',1:'Mostly clear',2:'Part cloudy',3:'Overcast',45:'Fog',48:'Freezing fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Icy drizzle',57:'Icy drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Icy rain',67:'Icy rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Light showers',81:'Showers',82:'Heavy showers',85:'Snow showers',86:'Snow showers',95:'Thunder',96:'Thunder, hail',99:'Thunder, hail'})[c]||'–';
-let D=null, pick=0;
+let D=null, pick=0, B=BEACHES[0], run=0;
 
 const get=async u=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
   try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw Error(r.status);return await r.json()}finally{clearTimeout(t)}};
@@ -59,26 +65,27 @@ const extremes=(t,h)=>{const out=[];
 const level=(E,t)=>{const i=E.findIndex(e=>e.t>t);if(i<1)return null;const a=E[i-1],b=E[i];
   return a.h+(b.h-a.h)*(1-Math.cos(Math.PI*(t-a.t)/(b.t-a.t)))/2};
 
-const officialTides=async()=>{const iso=s=>new Date(s).toISOString().slice(0,19)+'Z',now=Date.now();
-  const q=`time,tide_time_category,Water_Level_ODMalin&stationID="${STATION}"&time>=${iso(now-2*864e5)}&time<=${iso(now+8*864e5)}`;
+const officialTides=async station=>{const iso=s=>new Date(s).toISOString().slice(0,19)+'Z',now=Date.now();
+  const q=`time,tide_time_category,Water_Level_ODMalin&stationID="${station}"&time>=${iso(now-2*864e5)}&time<=${iso(now+8*864e5)}`;
   const {table}=await get('https://erddap.marine.ie/erddap/tabledap/IMI_TidePrediction_HighLow.json?'+encodeURIComponent(q).replace(/%26/g,'&').replace(/%3D/g,'='));
   const E=table.rows.map(r=>({t:Date.parse(r[0])/1000,h:r[2],hi:/high/i.test(r[1])})).sort((a,b)=>a.t-b.t);
   if(E.length<20)throw Error('too few tides');return E};
 
-const load=async()=>{$('re').disabled=true;$('msg').textContent='';
-  const p=`latitude=${LAT}&longitude=${LON}&timezone=${encodeURIComponent(TZ)}&timeformat=unixtime&past_days=1&forecast_days=7`;
+const load=async()=>{const me=++run;$('re').disabled=true;$('msg').textContent='';
+  const p=`latitude=${B.lat}&longitude=${B.lon}&timezone=${encodeURIComponent(TZ)}&timeformat=unixtime&past_days=1&forecast_days=7`;
   const wv='temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation';
   const [w,m,e]=await Promise.allSettled([
     get(`https://api.open-meteo.com/v1/forecast?${p}&hourly=${wv}&current=${wv}`),
     get(`https://marine-api.open-meteo.com/v1/marine?${p}&hourly=wave_height,wave_period,wave_direction,sea_surface_temperature,sea_level_height_msl`),
-    officialTides()]);
+    officialTides(B.station)]);
+  if(me!==run)return; // the person has moved on to another beach
   $('re').disabled=false;
   const v=r=>r.status==='fulfilled'?r.value:null, W=v(w), M=v(m), E=v(e);
   if(!W&&!M&&!E){$('msg').textContent=D?`Can't get new data. Showing the forecast saved ${wd(D.at)}, ${hm(D.at)}.`:"Can't reach the forecast. Check your connection, then refresh.";if(!D)$('tide').textContent='';return}
   D={at:Date.now()/1000,W,M,E:E||(M?extremes(M.hourly.time,M.hourly.sea_level_height_msl):[]),official:!!E};
   const miss=[!W&&'weather',!M&&'waves and sea temperature',!D.E.length&&'tides'].filter(Boolean);
   if(miss.length)$('msg').textContent=`Couldn't load ${miss.join(' or ')}. Try refreshing.`;
-  try{localStorage.maghermore=JSON.stringify(D)}catch{}
+  try{localStorage['beach-'+B.id]=JSON.stringify(D)}catch{}
   render()};
 
 const near=(d,k,t)=>{if(!d)return null;const T=d.hourly.time,i=Math.round((t-T[0])/H);return d.hourly[k]?.[i]??null};
@@ -104,7 +111,7 @@ const render=()=>{if(!D)return;const {W,M,E}=D,now=Date.now()/1000,L=level(E,now
   $('hrs').innerHTML=day.filter(t=>pick||t>now-H).map(t=>{const w=k=>near(W,k,t),m=k=>near(M,k,t);
     return `<tr${t<=now&&t>now-H?' class="cur"':''}><td>${hm(t)}<td>${sky(w('weather_code'))}<td>${n(w('temperature_2m'),0,'°')}<td>${n(m('wave_height'),1,' m')} / ${n(m('wave_period'))} s<td>${wind(w('wind_speed_10m'),w('wind_gusts_10m'),w('wind_direction_10m'))}<td>${n(m('sea_surface_temperature'),0,'°')}</tr>`}).join('');
   $('upd').textContent=`Updated ${wd(D.at)}, ${hm(D.at)}`;
-  $('src').innerHTML=`Weather and sea: <a href="https://open-meteo.com/">Open-Meteo</a>. Tides: ${D.official?'<a href="https://www.marine.ie/">Marine Institute</a>, Wicklow':'Open-Meteo sea level model (Marine Institute unavailable)'}.`;
+  $('src').innerHTML=`Weather and sea: <a href="https://open-meteo.com/">Open-Meteo</a>. Tides: ${D.official?'<a href="https://www.marine.ie/">Marine Institute</a>, '+B.station.replace('_',' '):'Open-Meteo sea level model (Marine Institute unavailable)'}.`;
   draw(day)};
 
 // A palm rooted at (x,70): lean is the sideways offset of the crown, z the size.
@@ -133,7 +140,18 @@ $('re').addEventListener('click',load);
 addEventListener('resize',render);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!D||Date.now()/1000-D.at>900))load()});
 setInterval(()=>{if(document.hidden)return;!D||Date.now()/1000-D.at>900?load():render()},60000);
-try{D=JSON.parse(localStorage.maghermore||'null');render()}catch{D=null}
-load();
+const clear=()=>{D=null;for(const i of ['now','days','hrs','pic'])$(i).innerHTML='';for(const i of ['tt','upd','src'])$(i).textContent='';$('tide').textContent='Checking the sea…'};
+// Show one beach: its saved forecast first if there is one, then fresh data.
+const open=b=>{B=b;pick=0;clear();$('name').textContent=document.title=b.name;
+  $('beaches').innerHTML=BEACHES.map(x=>`<button id="b-${x.id}" data-id="${x.id}" aria-pressed="${x===b}">${x.tab}</button>`).join('');
+  try{localStorage.beach=b.id}catch{}
+  try{D=JSON.parse(localStorage['beach-'+b.id]||'null');render()}catch{clear()}
+  load()};
+const find=id=>BEACHES.find(b=>b.id===id);
+$('beaches').addEventListener('click',e=>{const b=find(e.target.closest('button')?.dataset.id);if(!b)return;
+  history.replaceState(null,'','#'+b.id);open(b);$('b-'+b.id).focus()});
+addEventListener('hashchange',()=>{const b=find(location.hash.slice(1));if(b&&b!==B)open(b)});
+let last;try{last=localStorage.beach}catch{}
+open(find(location.hash.slice(1))||find(last)||BEACHES[0]);
 }
 </script></body></html>
