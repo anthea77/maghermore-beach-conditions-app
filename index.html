@@ -174,7 +174,9 @@ const draw=day=>{const s=$('pic'),w=s.clientWidth,{E}=D,now=Date.now()/1000;if(!
   const x0=pt[0].split(',')[0],x1=pt.at(-1).split(',')[0],clamp=v=>Math.max(38,Math.min(w-38,v)),L=level(E,now),inDay=now>=a&&now<b&&L!=null;
   // Conditions pictured: now for today, midday for other days.
   const st=inDay?now:day[Math.min(12,day.length-1)],q=k=>inDay?cur(k,st):near(D.W,k,st),So=sun(st),Mo=moon(st),code=q('weather_code')??0,ws=Math.round(q('wind_speed_10m')??0),wdr=q('wind_direction_10m')??0,
-    windy=ws>=25,dir=sin(wdr*R)>=0?1:-1,bend=windy?dir*Math.min(30,14+(ws-25)*.5):0,surf=Math.round((near(D.M,'wave_height',st)??0)*10)>=12,
+    windy=ws>=25,dir=sin(wdr*R)>=0?1:-1,bend=windy?dir*Math.min(30,14+(ws-25)*.5):0,wvd=near(D.M,'wave_direction',st),
+    // Surf's up: at least 1.2 m and coming from within 80° of due east, where the beaches face.
+    surf=Math.round((near(D.M,'wave_height',st)??0)*10)>=12&&wvd!=null&&cos((wvd-90)*R)>=cos(80*R),
     night=So.alt<-6,wet=code>=51,snow=[71,73,75,77,85,86].includes(code),fog=code===45||code===48,thick=code>=3;
   $('pic').closest('header').dataset.sky=night?'night':thick?'grey':So.alt<4?'dusk':'day';
   const nc=code===0?0:code===1?1:code===2?2:4,clouds=[[.62,-46,1],[.28,-52,.85],[.86,-40,1.15],[.46,-34,.8]].slice(0,nc).map(([f,v,z])=>cloud(f*w,v,z,thick)).join('');
