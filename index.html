@@ -13,8 +13,12 @@ header{background:var(--sky);padding-bottom:0}
 header>*,main>*,footer>*{max-width:1100px;margin-inline:auto}
 h1{font-size:clamp(32px,6vw,50px);line-height:1.05;margin-block:4px 8px}h2{font-size:24px;margin-block:28px 10px}
 p{margin-block:0 8px}#tide{font-size:20px}#tide b{color:var(--hot)}
-#pic{display:block;height:350px;margin-inline:calc(-1*max(5vw,16px));width:100vw;max-width:none}
-#pic text{font:600 14px Outfit,system-ui,sans-serif;fill:var(--ink)}#pic .w{fill:#fff;stroke:#0a3a70;stroke-width:4px;stroke-linejoin:round;paint-order:stroke}
+header{color:var(--ink)}header[data-sky]{color-scheme:light}header[data-sky=dusk]{--sky:#f7d3b5}header[data-sky=grey]{--sky:#c6d0d3}header[data-sky=night]{color-scheme:dark;--sky:#0f2b3d}
+.gust path{stroke-dasharray:60 160;animation:blow 2.6s linear infinite}.fall{animation:fall .9s linear infinite}.fall.snow{animation-duration:5s}
+@keyframes blow{from{stroke-dashoffset:220}to{stroke-dashoffset:0}}@keyframes fall{to{transform:translate(var(--dx),40px)}}
+@media(prefers-reduced-motion:reduce){.gust path,.fall{animation:none}.gust path{stroke-dasharray:none}}
+#pic{display:block;height:410px;margin-inline:calc(-1*max(5vw,16px));width:100vw;max-width:none}
+#pic text{font:600 14px Outfit,system-ui,sans-serif;fill:var(--ink);stroke:var(--sky);stroke-width:5px;stroke-linejoin:round;paint-order:stroke}#pic .w{fill:#fff;stroke:#0a3a70;stroke-width:4px;stroke-linejoin:round;paint-order:stroke}
 #now{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px 28px;margin-block:0}
 #now div{border-top:3px solid var(--sea);padding-top:8px}
 #now dt{font-size:15px}#now dd{margin:0;font-size:15px}#now dd b{display:block;font-size:34px;line-height:1.15}
@@ -29,8 +33,8 @@ tr.cur td{font-weight:700;color:var(--hot)}footer{font-size:14px}a{color:inherit
 <header><nav id="beaches" aria-label="Beach"></nav><h1 id="name">Maghermore beach</h1><p id="tide" aria-live="polite">Checking the sea…</p><p id="msg" role="status"></p>
 <svg id="pic" role="img" aria-label="Tide curve for the chosen day"></svg></header>
 <main><dl id="now"></dl>
-<h2>Hour by hour</h2><nav id="days" aria-label="Day"></nav><p id="tt" style="margin-top:12px"></p>
-<div class="scroll"><table><thead><tr><th>Time<th>Weather<th>Air<th>Waves<th>Wind<th>Sea</thead><tbody id="hrs"></tbody></table></div></main>
+<h2>Hour by hour</h2><nav id="days" aria-label="Day"></nav><p id="tt" style="margin-top:12px"></p><p id="sm"></p>
+<div class="scroll"><table><thead><tr><th>Time<th>Weather<th>Air<th>Waves<th>Wind<th>Sea<th>Sun<th>Moon</thead><tbody id="hrs"></tbody></table></div></main>
 <footer><p><button id="re">Refresh</button> <span id="upd"></span></p>
 <p>Forecasts, not measurements at the beach. Tide times can be out by several minutes, and waves are for open water a few km out, often bigger than at the sand when the wind is offshore. Don't rely on this for safety. <span id="src"></span></p></footer>
 <script>
@@ -91,10 +95,23 @@ const load=async()=>{const me=++run;$('re').disabled=true;$('msg').textContent='
 const near=(d,k,t)=>{if(!d)return null;const T=d.hourly.time,i=Math.round((t-T[0])/H);return d.hourly[k]?.[i]??null};
 const wind=(s,g,d)=>s==null?'–':`${n(s)}${g==null?'':'–'+n(g)} km/h ${card(d)}`;
 
+// Sun and moon, low-precision formulas good to a few minutes. az is from south, west positive.
+const R=Math.PI/180, {sin,cos,atan2,asin,PI}=Math;
+const spot=(l,b,d)=>{const e=23.4397*R,ra=atan2(sin(l)*cos(e)-Math.tan(b)*sin(e),cos(l)),dc=asin(sin(b)*cos(e)+cos(b)*sin(e)*sin(l)),
+  a=(280.16+360.9856235*d+B.lon)*R-ra,f=B.lat*R;return{alt:asin(sin(f)*sin(dc)+cos(f)*cos(dc)*cos(a))/R,az:atan2(sin(a),cos(a)*sin(f)-Math.tan(dc)*cos(f))/R,l}};
+const days2000=t=>t/86400-10957.5;
+const sun=t=>{const d=days2000(t),M=(357.5291+.98560028*d)*R;return spot(M+(1.9148*sin(M)+.02*sin(2*M)+.0003*sin(3*M)+102.9372)*R+PI,0,d)};
+const moon=t=>{const d=days2000(t),M=(134.963+13.064993*d)*R,F=(93.272+13.22935*d)*R;return spot((218.316+13.176396*d+6.289*sin(M))*R,5.128*sin(F)*R,d)};
+// Rise and set times between a and b: where the altitude crosses the horizon h0.
+const cross=(f,h0,a,b)=>{const out=[];let p=f(a).alt-h0;for(let t=a+600;t<=b;t+=600){const q=f(t).alt-h0;if(p<0!==q<0)out.push({t:t-600*q/(q-p),up:q>0});p=q}return out};
+const suns=(a,b)=>cross(sun,-.833,a,b), moons=(a,b)=>cross(moon,.125,a,b);
+// Current reading if it is recent, otherwise the hourly forecast.
+const cur=(k,now)=>D.W?.current&&Math.abs(now-D.W.current.time)<H?D.W.current[k]:near(D.W,k,now);
+
 const render=()=>{if(!D)return;const {W,M,E}=D,now=Date.now()/1000,L=level(E,now),nx=E.filter(e=>e.t>now);
   if(L!=null){const a=nx[0],b=nx[1];$('tide').innerHTML=`Tide is <b>${a.hi?'coming in':'going out'}</b>. ${a.hi?'High':'Low'} at ${hm(a.t)}${b?`, then ${b.hi?'high':'low'} at ${hm(b.t)}`:''}.`}
   else $('tide').textContent='No tide data right now.';
-  const fresh=W?.current&&Math.abs(now-W.current.time)<H, c=k=>fresh?W.current[k]:near(W,k,now), s=k=>near(M,k,now), wdv=c('wind_direction_10m');
+  const c=k=>cur(k,now), s=k=>near(M,k,now), wdv=c('wind_direction_10m');
   $('now').innerHTML=[
     ['Waves offshore',n(s('wave_height'),1,' m'),`every ${n(s('wave_period'))} s, from ${card(s('wave_direction'))||'–'}`],
     ['Sea',n(s('sea_surface_temperature'),0,'°C'),'surface temperature'],
@@ -108,31 +125,58 @@ const render=()=>{if(!D)return;const {W,M,E}=D,now=Date.now()/1000,L=level(E,now
   $('days').innerHTML=days.map((d,i)=>`<button id="d${i}" data-i="${i}" aria-pressed="${i===pick}">${i?wd(d[0]):'Today'}</button>`).join('');
   const day=days[pick]||[];
   $('tt').textContent=day.length?E.filter(e=>dayKey(e.t)===dayKey(day[0])).map(e=>`${e.hi?'High':'Low'} ${hm(e.t)}`).join(' · '):'';
+  const a0=day[0],b0=a0+day.length*H,SE=day.length?suns(a0,b0):[],ME=day.length?moons(a0,b0):[],
+    ev=(E,f,h0,t)=>{const e=E.find(e=>e.t>=t&&e.t<t+H);return e?`<b>${e.up?'Rises':'Sets'} ${hm(e.t)}</b>`:f(t).alt>h0?'Up':'–'};
+  $('sm').textContent=[...SE.map(e=>[e.t,(e.up?'Sunrise ':'Sunset ')+hm(e.t)]),...ME.map(e=>[e.t,(e.up?'Moonrise ':'Moonset ')+hm(e.t)])].sort((a,b)=>a[0]-b[0]).map(e=>e[1]).join(' · ');
   $('hrs').innerHTML=day.filter(t=>pick||t>now-H).map(t=>{const w=k=>near(W,k,t),m=k=>near(M,k,t);
-    return `<tr${t<=now&&t>now-H?' class="cur"':''}><td>${hm(t)}<td>${sky(w('weather_code'))}<td>${n(w('temperature_2m'),0,'°')}<td>${n(m('wave_height'),1,' m')} / ${n(m('wave_period'))} s<td>${wind(w('wind_speed_10m'),w('wind_gusts_10m'),w('wind_direction_10m'))}<td>${n(m('sea_surface_temperature'),0,'°')}</tr>`}).join('');
+    return `<tr${t<=now&&t>now-H?' class="cur"':''}><td>${hm(t)}<td>${sky(w('weather_code'))}<td>${n(w('temperature_2m'),0,'°')}<td>${n(m('wave_height'),1,' m')} / ${n(m('wave_period'))} s<td>${wind(w('wind_speed_10m'),w('wind_gusts_10m'),w('wind_direction_10m'))}<td>${n(m('sea_surface_temperature'),0,'°')}<td>${ev(SE,sun,-.833,t)}<td>${ev(ME,moon,.125,t)}</tr>`}).join('');
   $('upd').textContent=`Updated ${wd(D.at)}, ${hm(D.at)}`;
   $('src').innerHTML=`Weather and sea: <a href="https://open-meteo.com/">Open-Meteo</a>. Tides: ${D.official?'<a href="https://www.marine.ie/">Marine Institute</a>, '+B.station.replace('_',' '):'Open-Meteo sea level model (Marine Institute unavailable)'}.`;
   draw(day)};
 
 // A palm rooted at (x,70): lean is the sideways offset of the crown, z the size.
 const FRONDS=[[-34,10],[-30,-9],[-13,-22],[13,-22],[30,-9],[34,10],[-19,22],[19,22]];
-const palm=(x,lean,z)=>`<g transform="translate(${x} 70) scale(${z})"><path d="M-4 0Q${lean*.1-3} -36 ${lean-1.5} -66H${lean+1.5}Q${lean*.1+4} -36 4 0Z" fill="light-dark(#7d5430,#b98a5a)"/><g transform="translate(${lean} -66)" fill="light-dark(#1d7a4c,#3fae78)">${FRONDS.map(([a,b])=>`<path d="M0 0Q${a*.5} ${b*.5-15} ${a} ${b}Q${a*.45} ${b*.5-4} 0 0Z"/>`).join('')}</g><g fill="#5a3a20"><circle cx="${lean-3}" cy="-62" r="3"/><circle cx="${lean+3}" cy="-61" r="3"/></g></g>`;
+const palm=(x,lean,z,bend=0)=>{lean+=bend;const sw=bend*1.1,k=bend?.6:1;return `<g transform="translate(${x} 70) scale(${z})"><path d="M-4 0Q${lean*.1-3} -36 ${lean-1.5} -66H${lean+1.5}Q${lean*.1+4} -36 4 0Z" fill="light-dark(#7d5430,#b98a5a)"/><g transform="translate(${lean} -66)" fill="light-dark(#1d7a4c,#3fae78)">${FRONDS.map(([a,b])=>[a*k+sw,b*(bend?.8:1)]).map(([a,b])=>`<path d="M0 0Q${a*.5} ${b*.5-15} ${a} ${b}Q${a*.45} ${b*.5-4} 0 0Z"/>`).join('')}</g><g fill="#5a3a20"><circle cx="${lean-3}" cy="-62" r="3"/><circle cx="${lean+3}" cy="-61" r="3"/></g></g>`};
+// Sky objects. Left of the picture is east and right is west, as when facing the midday sun.
+const skyXY=(o,w)=>`${(w/2+Math.max(-1,Math.min(1,o.az/125))*(w/2-30)).toFixed(1)} ${(52-Math.min(1,o.alt/58)*102).toFixed(1)}`;
+const sunPic=(o,w)=>`<g transform="translate(${skyXY(o,w)})"><circle r="26" fill="#ffc93c" opacity=".3"/><circle r="17" fill="#ffbe1f"/>${Array.from({length:12},(_,i)=>`<path d="M0 -22V-29" transform="rotate(${i*30})" stroke="#ffbe1f" stroke-width="3" stroke-linecap="round"/>`).join('')}</g>`;
+const moonPic=(o,w,t)=>{const f=((o.l-sun(t).l)%(2*PI)+2*PI)%(2*PI),r=15;
+  return `<g transform="translate(${skyXY(o,w)})"><circle r="${r}" fill="light-dark(#8fa9b0,#2c4a5c)"/><path transform="scale(${f<PI?1:-1} 1)" d="M0 ${-r}A${r} ${r} 0 0 1 0 ${r}A${Math.abs(r*cos(f)).toFixed(2)} ${r} 0 0 ${cos(f)>0?0:1} 0 ${-r}Z" fill="light-dark(#fff,#f6ead0)"/></g>`};
+const cloud=(x,y,z,dark)=>`<path transform="translate(${x} ${y}) scale(${z})" d="M-34 12A13 13 0 0 1 -30 -13A19 19 0 0 1 5 -19A15 15 0 0 1 29 -9A11 11 0 0 1 34 12Z" fill="${dark?'light-dark(#8d9ba1,#3a505e)':'light-dark(#fff,#54697a)'}"/>`;
+const surfer=(x,y,z,flip)=>`<g transform="translate(${x} ${y}) scale(${flip?-z:z} ${z})"><path d="M-54 16C-34 14 -26 -30 8 -31C27 -31 36 -20 31 -11C22 -19 9 -12 14 2C18 12 36 15 54 16Z" fill="#2fc6cf"/><path d="M-40 6C-26 -14 -16 -30 8 -31C27 -31 36 -20 31 -11C22 -19 12 -14 13 -3" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+  <g transform="translate(-12 4) rotate(-12)" fill="none" stroke="#04203f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M-19 1Q0 8 21 -3Q0 2 -19 1Z" stroke-width="1.5" fill="#04203f"/><path d="M-8 0L-7 -8L1 -11L8 -8L9 -1M1 -11L4 -21M-9 -18L4 -21L15 -16"/><circle cx="6" cy="-27" r="2.6" fill="#04203f"/></g></g>`;
 const bird=(x,y,z)=>`<path transform="translate(${x} ${y}) scale(${z})" d="M-14 -3Q-7 -10 0 0Q7 -10 14 -3Q7 -5 0 4Q-7 -5 -14 -3Z" fill="var(--ink)"/>`;
-const draw=day=>{const s=$('pic'),w=s.clientWidth,h=300,{E}=D,now=Date.now()/1000;if(!day.length||!E.length||!w){s.innerHTML='';return}
+const draw=day=>{const s=$('pic'),w=s.clientWidth,{E}=D,now=Date.now()/1000;if(!day.length||!E.length||!w){s.innerHTML='';return}
   const a=day[0],b=a+day.length*H,hs=E.filter(e=>e.t>=a-7*H&&e.t<b+7*H).map(e=>e.h),top=E.filter(e=>e.hi&&e.t>=a&&e.t<b).map(e=>e.h),lo=Math.min(...hs),hi=Math.max(...top.length?top:hs),x=t=>(t-a)/(b-a)*w,y=v=>Math.max(74,220-(v-lo)/(hi-lo||1)*143);
   const pt=[];for(let t=a;t<=b;t+=600){const v=level(E,t);if(v!=null)pt.push(`${x(t).toFixed(1)},${y(v).toFixed(1)}`)}
   if(!pt.length){s.innerHTML='';return}
-  s.setAttribute('viewBox',`0 -50 ${w} 350`);
+  s.setAttribute('viewBox',`0 -80 ${w} 410`);
   const x0=pt[0].split(',')[0],x1=pt.at(-1).split(',')[0],clamp=v=>Math.max(38,Math.min(w-38,v)),L=level(E,now),inDay=now>=a&&now<b&&L!=null;
+  // Conditions pictured: now for today, midday for other days.
+  const st=inDay?now:day[Math.min(12,day.length-1)],q=k=>inDay?cur(k,st):near(D.W,k,st),So=sun(st),Mo=moon(st),code=q('weather_code')??0,ws=Math.round(q('wind_speed_10m')??0),wdr=q('wind_direction_10m')??0,
+    windy=ws>=25,dir=sin(wdr*R)>=0?1:-1,bend=windy?dir*Math.min(30,14+(ws-25)*.5):0,surf=Math.round((near(D.M,'wave_height',st)??0)*10)>=12,
+    night=So.alt<-6,wet=code>=51,snow=[71,73,75,77,85,86].includes(code),fog=code===45||code===48,thick=code>=3;
+  $('pic').closest('header').dataset.sky=night?'night':thick?'grey':So.alt<4?'dusk':'day';
+  const nc=code===0?0:code===1?1:code===2?2:4,clouds=[[.62,-46,1],[.28,-52,.85],[.86,-40,1.15],[.46,-34,.8]].slice(0,nc).map(([f,v,z])=>cloud(f*w,v,z,thick)).join('');
+  const heavy=[55,65,67,75,82,86,95,96,99].includes(code),lite=[51,56,61,71,80,85].includes(code),gap=heavy?17:lite?44:28,sl=windy?dir*12:dir*4;
+  let drops='';if(wet)for(let j=-4;j<4;j++)for(let i=-2;i*gap<w+2*gap;i++){const X=i*gap+(j%2?gap/2:0)+j*sl,Y=j*40-10*(i%3);drops+=snow?`<circle cx="${X}" cy="${Y}" r="2.6" fill="#fff"/>`:`<path d="M${X} ${Y}l${sl*.35} 13"/>`}
+  const fall=wet?`<svg x="0" y="-80" width="${w}" height="148" viewBox="0 -80 ${w} 148"><g class="fall${snow?' snow':''}" style="--dx:${sl}px" stroke="${snow?'none':'light-dark(#3f7391,#9fd0e6)'}" stroke-width="2" stroke-linecap="round">${drops}</g></svg>`:'';
+  const gustTxt=q('wind_gusts_10m'),gusts=windy?`<g class="gust" fill="none" stroke="light-dark(#fff,#cfe6ec)" stroke-width="3" stroke-linecap="round" transform="${dir<0?`translate(${w} 0) scale(-1 1)`:''}">${[[.02,-8],[.34,8],[.6,-20],[.16,44],[.66,40]].map(([f,v],i)=>`<path style="animation-delay:-${i*.5}s" d="M${f*w} ${v}q30 -9 60 0t56 -3q17 -5 14 -15q-4 -9 -13 -4"/>`).join('')}</g>`:'';
+  s.setAttribute('aria-label',`Tide curve. ${inDay?'Now':'Midday'}: ${sky(code)}${windy?', windy':''}${surf?', surf up':''}`);
   const trees=[[.1,12,1.25],[.2,-10,.95],[.38,14,1.1],[.55,-12,1],[.68,10,1.3],[.9,-14,1.15]].filter(([f])=>(!inDay||Math.abs(f*w-x(now))>48)&&(inDay&&x(now)<w/2?f*w<w-90:f*w>90));
   const foam=`-60,${pt[0].split(',')[1]} ${pt.join(' ')} ${w+60},${pt.at(-1).split(',')[1]}`;
-  s.innerHTML=`<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="74" y2="300"><stop stop-color="#3fe0d0"/><stop offset=".45" stop-color="#12b5c9"/><stop offset="1" stop-color="#0b3f86"/></linearGradient><clipPath id="c"><polygon points="${x0},300 ${pt.join(' ')} ${x1},300"/></clipPath></defs>
-  <rect y="70" width="${w}" height="230" fill="var(--sand)"/><line x2="${w}" y1="70" y2="70" stroke="light-dark(#a8752c,#e8cf9a)" stroke-width="4"/>
+  s.innerHTML=`<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="74" y2="330"><stop stop-color="#3fe0d0"/><stop offset=".45" stop-color="#12b5c9"/><stop offset="1" stop-color="#0b3f86"/></linearGradient><clipPath id="c"><polygon points="${x0},330 ${pt.join(' ')} ${x1},330"/></clipPath></defs>
+  ${night&&!thick?Array.from({length:26},(_,i)=>`<circle cx="${(i*.381966%1)*w}" cy="${-74+(i*37%112)}" r="${i%3?1.1:1.8}" fill="#fff"/>`).join(''):''}
+  <g opacity="${thick?.75:1}">${Mo.alt>.125?moonPic(Mo,w,st):''}${So.alt>-.833?sunPic(So,w):''}</g>${clouds}${code>=95?`<path d="M${w*.36} -34l-12 30h11l-8 28l24 -38h-12l9 -20z" fill="#ffc93c"/>`:''}
+  <rect y="70" width="${w}" height="260" fill="var(--sand)"/><line x2="${w}" y1="70" y2="70" stroke="light-dark(#a8752c,#e8cf9a)" stroke-width="4"/>
   <text x="${inDay&&x(now)<w/2?w-16:16}" y="60" text-anchor="${inDay&&x(now)<w/2?'end':'start'}">Beach</text>
-  ${trees.map(([f,l,z])=>palm(f*w,l,z)).join('')}
+  ${trees.map(([f,l,z])=>palm(f*w,l,z,bend)).join('')}
+  ${gusts}${fall}${fog?[-50,-22,6,34].map((v,i)=>`<rect x="${i%2?-20:30}" y="${v}" width="${w}" height="13" rx="6" fill="light-dark(#fff,#7f949f)" opacity=".6"/>`).join(''):''}
   ${[[.3,-28,.9],[.36,-38,.6],[.8,-30,1],[.9,-14,.7],[.48,-34,.7]].filter(([f])=>trees.every(([g,l,z])=>Math.abs(f*w-g*w-l*z)>38*z+14)).map(([f,v,z])=>bird(f*w,v,z)).join('')}
-  <polygon points="${x0},300 ${pt.join(' ')} ${x1},300" fill="url(#g)"/><g clip-path="url(#c)" fill="none" stroke="#fff" stroke-opacity=".13">${[70,60,50,41,33,26,20,14,9].map(k=>`<polyline points="${foam}" stroke-width="${k}"/>`).join('')}</g><polyline points="${pt.join(' ')}" fill="none" stroke="#fff" stroke-width="3"/>`
+  <polygon points="${x0},330 ${pt.join(' ')} ${x1},330" fill="url(#g)"/><g clip-path="url(#c)" fill="none" stroke="#fff" stroke-opacity=".13">${[70,60,50,41,33,26,20,14,9].map(k=>`<polyline points="${foam}" stroke-width="${k}"/>`).join('')}</g><polyline points="${pt.join(' ')}" fill="none" stroke="#fff" stroke-width="3"/>`
   +E.filter(e=>e.t>=a&&e.t<b).map(e=>`<circle cx="${x(e.t)}" cy="${y(e.h)}" r="4" fill="#fff"/><text class="w" text-anchor="middle" x="${clamp(x(e.t))}" y="${y(e.h)+26}">${e.hi?'High':'Low'}</text><text class="w" text-anchor="middle" x="${clamp(x(e.t))}" y="${y(e.h)+44}">${hm(e.t)}</text>`).join('')
+  +(surf?[[.17,308,.8,0],[.52,312,.9,1],[.84,306,.75,0]].map(([f,v,z,k])=>surfer(f*w,v,z,k)).join(''):'')
+  +(windy&&gustTxt!=null?`<text x="${w/2}" y="-64" text-anchor="middle">Gusts ${n(gustTxt)} km/h</text>`:'')+(inDay?'':`<text x="16" y="-64">Midday</text>`)
   +(inDay?`<line x1="${x(now)}" x2="${x(now)}" y1="34" y2="${y(L)}" stroke="var(--hot)" stroke-width="2"/><circle cx="${x(now)}" cy="${y(L)}" r="8" fill="var(--hot)" stroke="#fff" stroke-width="3"/><text text-anchor="middle" x="${clamp(x(now))}" y="26">Now</text>`:'')};
 
 $('days').addEventListener('click',e=>{const b=e.target.closest('button');if(b){pick=+b.dataset.i;render();$('d'+pick).focus()}});
@@ -140,7 +184,7 @@ $('re').addEventListener('click',load);
 addEventListener('resize',render);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!D||Date.now()/1000-D.at>900))load()});
 setInterval(()=>{if(document.hidden)return;!D||Date.now()/1000-D.at>900?load():render()},60000);
-const clear=()=>{D=null;for(const i of ['now','days','hrs','pic'])$(i).innerHTML='';for(const i of ['tt','upd','src'])$(i).textContent='';$('tide').textContent='Checking the sea…'};
+const clear=()=>{D=null;for(const i of ['now','days','hrs','pic'])$(i).innerHTML='';for(const i of ['tt','sm','upd','src'])$(i).textContent='';$('tide').textContent='Checking the sea…'};
 // Show one beach: its saved forecast first if there is one, then fresh data.
 const open=b=>{B=b;pick=0;clear();$('name').textContent=document.title=b.name;
   $('beaches').innerHTML=BEACHES.map(x=>`<button id="b-${x.id}" data-id="${x.id}" aria-pressed="${x===b}">${x.tab}</button>`).join('');
