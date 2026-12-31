@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en-IE"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maghermore beach today</title>
+<meta name="theme-color" content="#0d4f5c"><meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap');
+:root{color-scheme:light dark;--bg:light-dark(#f3dfb8,#0a2a33);--ink:light-dark(#12323a,#f6ead0);--line:light-dark(#d3b987,#24505b);--sky:light-dark(#bfe3e0,#12404b);--sea:#0d5f6e;--hot:light-dark(#b8341a,#ff9478)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip}
+header,main,footer{padding:20px max(5vw,16px)}
+header{background:var(--sky);padding-bottom:0}
+header>*,main>*,footer>*{max-width:1100px;margin-inline:auto}
+h1{font-size:clamp(32px,6vw,50px);line-height:1.05;margin-block:4px 8px}h2{font-size:24px;margin-block:28px 10px}
+p{margin-block:0 8px}#tide{font-size:20px}#tide b{color:var(--hot)}
+#pic{display:block;height:300px;margin-inline:calc(-1*max(5vw,16px));width:100vw;max-width:none}
+#pic text{font:600 14px Outfit,system-ui,sans-serif;fill:var(--ink)}#pic .w{fill:#fff}
+#now{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px 28px;margin-block:0}
+#now div{border-top:3px solid var(--sea);padding-top:8px}
+#now dt{font-size:15px}#now dd{margin:0;font-size:15px}#now dd b{display:block;font-size:34px;line-height:1.15}
+nav{display:flex;gap:8px;overflow-x:auto;padding:4px}
+button{font:600 16px Outfit,system-ui,sans-serif;min-height:44px;padding:0 16px;border:2px solid var(--line);border-radius:22px;background:none;color:inherit;cursor:pointer;flex:none}
+button[aria-pressed=true]{background:var(--sea);border-color:var(--sea);color:#fff}button:focus-visible{outline:3px solid var(--hot);outline-offset:1px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:9px 14px 9px 0;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:14px}
+tr.cur td{font-weight:700;color:var(--hot)}footer{font-size:14px}a{color:inherit}#msg:not(:empty){color:var(--hot);font-weight:600}
+</style></head><body>
+<header><h1>Maghermore beach</h1><p id="tide" aria-live="polite">Checking the sea…</p><p id="msg" role="status"></p>
+<svg id="pic" role="img" aria-label="Tide curve for the chosen day"></svg></header>
+<main><dl id="now"></dl>
+<h2>Hour by hour</h2><nav id="days" aria-label="Day"></nav><p id="tt" style="margin-top:12px"></p>
+<div class="scroll"><table><thead><tr><th>Time<th>Weather<th>Air<th>Waves<th>Wind<th>Sea</thead><tbody id="hrs"></tbody></table></div></main>
+<footer><p><button id="re">Refresh</button> <span id="upd"></span></p>
+<p>Forecasts, not measurements at the beach. Tide times can be out by several minutes, and waves are for open water a few km out, often bigger than at the sand when the wind is offshore. Don't rely on this for safety. <span id="src"></span></p></footer>
+<script>
+{
+const LAT=52.930, LON=-6.022, TZ='Europe/Dublin', H=3600, STATION='Wicklow';
+const $=i=>document.getElementById(i);
+const fmt=o=>{const f=new Intl.DateTimeFormat('en-IE',{timeZone:TZ,...o});return t=>f.format(t*1000)};
+const hm=fmt({hour:'2-digit',minute:'2-digit',hourCycle:'h23'}), dayKey=fmt({year:'numeric',month:'2-digit',day:'2-digit'}), wd=fmt({weekday:'short',day:'numeric'});
+const n=(v,d=0,u='')=>v==null||!isFinite(v)?'–':(Math.round(v*10**d)/10**d+0).toFixed(d)+u;
+const card=d=>d==null?'':['N','NE','E','SE','S','SW','W','NW'][Math.round(d/45)%8];
+// The beach faces roughly east, so westerly wind blows out to sea.
+const shore=d=>d==null?'':d>=225&&d<=315?'offshore':d>=45&&d<=135?'onshore':'cross-shore';
+const sky=c=>({0:'Clear',1:'Mostly clear',2:'Part cloudy',3:'Overcast',45:'Fog',48:'Freezing fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Icy drizzle',57:'Icy drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Icy rain',67:'Icy rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Light showers',81:'Showers',82:'Heavy showers',85:'Snow showers',86:'Snow showers',95:'Thunder',96:'Thunder, hail',99:'Thunder, hail'})[c]||'–';
+let D=null, pick=0;
+
+const get=async u=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
+  try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw Error(r.status);return await r.json()}finally{clearTimeout(t)}};
+
+// Highs and lows from an hourly series: fit a parabola through each turning point.
+const extremes=(t,h)=>{const out=[];
+  for(let i=1;i<t.length-1;i++){const a=h[i-1],b=h[i],c=h[i+1];if([a,b,c].some(v=>v==null))continue;
+    const hi=b>a&&b>=c, lo=b<a&&b<=c;if(!hi&&!lo)continue;
+    const x=(a-c)/(2*(a-2*b+c));out.push({t:t[i]+x*(t[i+1]-t[i]),h:b-(a-c)*x/4,hi})}
+  return out};
+// Smooth curve between consecutive turning points.
+const level=(E,t)=>{const i=E.findIndex(e=>e.t>t);if(i<1)return null;const a=E[i-1],b=E[i];
+  return a.h+(b.h-a.h)*(1-Math.cos(Math.PI*(t-a.t)/(b.t-a.t)))/2};
+
+const officialTides=async()=>{const iso=s=>new Date(s).toISOString().slice(0,19)+'Z',now=Date.now();
+  const q=`time,tide_time_category,Water_Level_ODMalin&stationID="${STATION}"&time>=${iso(now-2*864e5)}&time<=${iso(now+8*864e5)}`;
+  const {table}=await get('https://erddap.marine.ie/erddap/tabledap/IMI_TidePrediction_HighLow.json?'+encodeURIComponent(q).replace(/%26/g,'&').replace(/%3D/g,'='));
+  const E=table.rows.map(r=>({t:Date.parse(r[0])/1000,h:r[2],hi:/high/i.test(r[1])})).sort((a,b)=>a.t-b.t);
+  if(E.length<20)throw Error('too few tides');return E};
+
+const load=async()=>{$('re').disabled=true;$('msg').textContent='';
+  const p=`latitude=${LAT}&longitude=${LON}&timezone=${encodeURIComponent(TZ)}&timeformat=unixtime&past_days=1&forecast_days=7`;
+  const wv='temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation';
+  const [w,m,e]=await Promise.allSettled([
+    get(`https://api.open-meteo.com/v1/forecast?${p}&hourly=${wv}&current=${wv}`),
+    get(`https://marine-api.open-meteo.com/v1/marine?${p}&hourly=wave_height,wave_period,wave_direction,sea_surface_temperature,sea_level_height_msl`),
+    officialTides()]);
+  $('re').disabled=false;
+  const v=r=>r.status==='fulfilled'?r.value:null, W=v(w), M=v(m), E=v(e);
+  if(!W&&!M&&!E){$('msg').textContent=D?`Can't get new data. Showing the forecast saved ${wd(D.at)}, ${hm(D.at)}.`:"Can't reach the forecast. Check your connection, then refresh.";if(!D)$('tide').textContent='';return}
+  D={at:Date.now()/1000,W,M,E:E||(M?extremes(M.hourly.time,M.hourly.sea_level_height_msl):[]),official:!!E};
+  const miss=[!W&&'weather',!M&&'waves and sea temperature',!D.E.length&&'tides'].filter(Boolean);
+  if(miss.length)$('msg').textContent=`Couldn't load ${miss.join(' or ')}. Try refreshing.`;
+  try{localStorage.maghermore=JSON.stringify(D)}catch{}
+  render()};
+
+const near=(d,k,t)=>{if(!d)return null;const T=d.hourly.time,i=Math.round((t-T[0])/H);return d.hourly[k]?.[i]??null};
+const wind=(s,g,d)=>s==null?'–':`${n(s)}${g==null?'':'–'+n(g)} km/h ${card(d)}`;
+
+const render=()=>{if(!D)return;const {W,M,E}=D,now=Date.now()/1000,L=level(E,now),nx=E.filter(e=>e.t>now);
+  if(L!=null){const a=nx[0],b=nx[1];$('tide').innerHTML=`Tide is <b>${a.hi?'coming in':'going out'}</b>. ${a.hi?'High':'Low'} at ${hm(a.t)}${b?`, then ${b.hi?'high':'low'} at ${hm(b.t)}`:''}.`}
+  else $('tide').textContent='No tide data right now.';
+  const fresh=W?.current&&Math.abs(now-W.current.time)<H, c=k=>fresh?W.current[k]:near(W,k,now), s=k=>near(M,k,now), wdv=c('wind_direction_10m');
+  $('now').innerHTML=[
+    ['Waves offshore',n(s('wave_height'),1,' m'),`every ${n(s('wave_period'))} s, from ${card(s('wave_direction'))||'–'}`],
+    ['Sea',n(s('sea_surface_temperature'),0,'°C'),'surface temperature'],
+    ['Air',n(c('temperature_2m'),0,'°C'),c('apparent_temperature')==null?'':`feels like ${n(c('apparent_temperature'),0,'°')}`],
+    ['Wind',n(c('wind_speed_10m'),0,' km/h'),wdv==null?'':`${card(wdv)} ${shore(wdv)}, gusts ${n(c('wind_gusts_10m'))}`],
+    ['Weather',sky(c('weather_code')),c('precipitation')==null?'':`${n(c('precipitation'),1,' mm')} rain`]
+  ].map(([a,b,x])=>`<div><dt>${a}</dt><dd><b>${b}</b>${x}</dd></div>`).join('');
+  const T=(W||M)?.hourly.time||Array.from({length:168},(_,i)=>(Math.floor(now/H)+i)*H), today=dayKey(now), by=new Map();
+  for(const t of T){const k=dayKey(t);if(t>=now-25*H&&(by.size||k===today))by.has(k)?by.get(k).push(t):by.set(k,[t])}
+  const days=[...by.values()];pick=Math.min(pick,Math.max(0,days.length-1));
+  $('days').innerHTML=days.map((d,i)=>`<button id="d${i}" data-i="${i}" aria-pressed="${i===pick}">${i?wd(d[0]):'Today'}</button>`).join('');
+  const day=days[pick]||[];
+  $('tt').textContent=day.length?E.filter(e=>dayKey(e.t)===dayKey(day[0])).map(e=>`${e.hi?'High':'Low'} ${hm(e.t)}`).join(' · '):'';
+  $('hrs').innerHTML=day.filter(t=>pick||t>now-H).map(t=>{const w=k=>near(W,k,t),m=k=>near(M,k,t);
+    return `<tr${t<=now&&t>now-H?' class="cur"':''}><td>${hm(t)}<td>${sky(w('weather_code'))}<td>${n(w('temperature_2m'),0,'°')}<td>${n(m('wave_height'),1,' m')} / ${n(m('wave_period'))} s<td>${wind(w('wind_speed_10m'),w('wind_gusts_10m'),w('wind_direction_10m'))}<td>${n(m('sea_surface_temperature'),0,'°')}</tr>`}).join('');
+  $('upd').textContent=`Updated ${wd(D.at)}, ${hm(D.at)}`;
+  $('src').innerHTML=`Weather and sea: <a href="https://open-meteo.com/">Open-Meteo</a>. Tides: ${D.official?'<a href="https://www.marine.ie/">Marine Institute</a>, Wicklow':'Open-Meteo sea level model (Marine Institute unavailable)'}.`;
+  draw(day)};
+
+const draw=day=>{const s=$('pic'),w=s.clientWidth,h=300,{E}=D,now=Date.now()/1000;if(!day.length||!E.length||!w){s.innerHTML='';return}
+  const a=day[0],b=a+day.length*H,hs=E.map(e=>e.h),lo=Math.min(...hs),hi=Math.max(...hs),x=t=>(t-a)/(b-a)*w,y=v=>220-(v-lo)/(hi-lo||1)*140;
+  const pt=[];for(let t=a;t<=b;t+=600){const v=level(E,t);if(v!=null)pt.push(`${x(t).toFixed(1)},${y(v).toFixed(1)}`)}
+  if(!pt.length){s.innerHTML='';return}
+  const x0=pt[0].split(',')[0],x1=pt.at(-1).split(',')[0],clamp=v=>Math.max(38,Math.min(w-38,v)),L=level(E,now),inDay=now>=a&&now<b&&L!=null;
+  s.innerHTML=`<defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#23889a"/><stop offset="1" stop-color="#0a4350"/></linearGradient></defs>
+  <path d="M${w} 300V52Q${w*.93} 40 ${w*.86} 66Q${w*.8} 84 ${w*.76} 130Q${w*.72} 180 ${w*.62} 300Z" fill="light-dark(#8fb58d,#1d5550)"/>
+  <path d="M${w*.86} 66Q${w*.8} 84 ${w*.76} 130Q${w*.72} 180 ${w*.62} 300H${w*.8}Q${w*.79} 160 ${w*.86} 66Z" fill="light-dark(#a88a5c,#3b5350)"/>
+  <polygon points="${x0},300 ${pt.join(' ')} ${x1},300" fill="url(#g)"/><polyline points="${pt.join(' ')}" fill="none" stroke="#fff" stroke-width="3"/>`
+  +E.filter(e=>e.t>=a&&e.t<b).map(e=>`<circle cx="${x(e.t)}" cy="${y(e.h)}" r="4" fill="#fff"/><text class="w" text-anchor="middle" x="${clamp(x(e.t))}" y="${y(e.h)+26}">${e.hi?'High':'Low'}</text><text class="w" text-anchor="middle" x="${clamp(x(e.t))}" y="${y(e.h)+44}">${hm(e.t)}</text>`).join('')
+  +(inDay?`<line x1="${x(now)}" x2="${x(now)}" y1="34" y2="${y(L)}" stroke="var(--hot)" stroke-width="2"/><circle cx="${x(now)}" cy="${y(L)}" r="8" fill="var(--hot)" stroke="#fff" stroke-width="3"/><text text-anchor="middle" x="${clamp(x(now))}" y="26">Now</text>`:'')};
+
+$('days').addEventListener('click',e=>{const b=e.target.closest('button');if(b){pick=+b.dataset.i;render();$('d'+pick).focus()}});
+$('re').addEventListener('click',load);
+addEventListener('resize',render);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!D||Date.now()/1000-D.at>900))load()});
+setInterval(()=>{if(document.hidden)return;!D||Date.now()/1000-D.at>900?load():render()},60000);
+try{D=JSON.parse(localStorage.maghermore||'null');render()}catch{D=null}
+load();
+}
+</script></body></html>
