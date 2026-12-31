@@ -1,7 +1,10 @@
 <!DOCTYPE html>
 <html lang="en-IE"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Maghermore beach today</title>
+<title>Shore Thing</title>
+<meta name="description" content="Tides, waves, wind and weather for Wicklow beaches.">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Shore Thing">
 <meta name="theme-color" content="#0d4f5c"><meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap');
@@ -22,7 +25,7 @@ header{color:var(--ink)}header[data-sky]{color-scheme:light}header[data-sky=dusk
 #now{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px 28px;margin-block:0}
 #now div{border-top:3px solid var(--sea);padding-top:8px}
 #now dt{font-size:15px}#now dd{margin:0;font-size:15px}#now dd b{display:block;font-size:34px;line-height:1.15}
-nav{display:flex;gap:8px;overflow-x:auto;padding:4px}#beaches{flex-wrap:wrap;margin-bottom:16px;padding-inline:0}#beaches button{border-color:var(--sea)}
+nav{display:flex;gap:8px;overflow-x:auto;padding:4px}#brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;margin-bottom:12px}#brand img{border-radius:9px}#beaches{flex-wrap:wrap;margin-bottom:16px;padding-inline:0}#beaches button{border-color:var(--sea)}
 button{font:600 16px Outfit,system-ui,sans-serif;min-height:44px;padding:0 16px;border:2px solid var(--line);border-radius:22px;background:none;color:inherit;cursor:pointer;flex:none}
 button[aria-pressed=true]{background:var(--sea);border-color:var(--sea);color:#fff}button:focus-visible{outline:3px solid var(--hot);outline-offset:1px}
 .scroll{overflow-x:auto}table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums}
@@ -31,7 +34,7 @@ th:first-child,td:first-child{position:sticky;left:0;z-index:1;background:var(--
 @media(max-width:600px){th,td{padding-right:8px}th:nth-child(2),td:nth-child(2){padding-left:8px}}
 tr.cur td{font-weight:700;color:var(--hot)}footer{font-size:14px}a{color:inherit}#msg:not(:empty){color:var(--hot);font-weight:600}
 </style></head><body>
-<header><nav id="beaches" aria-label="Beach"></nav><h1 id="name">Maghermore beach</h1><p id="tide" aria-live="polite">Checking the sea…</p><p id="msg" role="status"></p>
+<header><p id="brand"><img src="icon.svg" alt="" width="36" height="36">Shore Thing</p><nav id="beaches" aria-label="Beach"></nav><h1 id="name">Maghermore beach</h1><p id="tide" aria-live="polite">Checking the sea…</p><p id="msg" role="status"></p>
 <svg id="pic" role="img" aria-label="Tide curve for the chosen day"></svg></header>
 <main><dl id="now"></dl>
 <h2>Hour by hour</h2><nav id="days" aria-label="Day"></nav><p id="tt" style="margin-top:12px"></p><p id="sm"></p>
@@ -213,7 +216,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!D||Date
 setInterval(()=>{if(document.hidden)return;!D||Date.now()/1000-D.at>900?load():render()},60000);
 const clear=()=>{D=null;for(const i of ['now','days','hrs','pic'])$(i).innerHTML='';for(const i of ['tt','sm','upd','src'])$(i).textContent='';$('tide').textContent='Checking the sea…'};
 // Show one beach: its saved forecast first if there is one, then fresh data.
-const open=b=>{B=b;pick=0;clear();$('name').textContent=document.title=b.name;
+const open=b=>{B=b;pick=0;clear();$('name').textContent=b.name;document.title=b.name+' · Shore Thing';
   $('beaches').innerHTML=BEACHES.map(x=>`<button id="b-${x.id}" data-id="${x.id}" aria-pressed="${x===b}">${x.tab}</button>`).join('');
   try{localStorage.beach=b.id}catch{}
   try{D=JSON.parse(localStorage['beach-'+b.id]||'null');render()}catch{clear()}
